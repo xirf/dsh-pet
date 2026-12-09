@@ -394,7 +394,7 @@ describe('/anim —— 点播动画（POST 写入端点）', () => {
   });
 
   test('配置不可达时不静默：显式 ok:false/generate-error（不假装已点播）', async () => {
-    const r = await call('/dsh-pet-7340/anim?pet=main', 'POST', JSON.stringify({ name: '东张西望' }));
+    const r = await call('/dsh-pet-7340/anim?pet=main', 'POST', JSON.stringify({ name: 'look-around' }));
     assert.equal(r.status, 200);
     const body = JSON.parse(r.body) as { ok: boolean; reason: string };
     assert.equal(body.ok, false, '读不到配置绝不能回 ok:true——否则调用方以为动画已点播');

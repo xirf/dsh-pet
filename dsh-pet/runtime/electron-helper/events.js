@@ -48,13 +48,13 @@ PetSprite.prototype.onWorkTick = function onWorkTick(snapshot, tick) {
   }
   const pool = this.animations.events?.workStatus;
   if (!pool || pool.length === 0) {
-    console.error('[dsh-pet] 配置缺少 animations.events.workStatus，无法播放工作状态动画');
+    console.error('[dsh-pet] config is missing animations.events.workStatus; cannot play work-status animation');
     return;
   }
   const idx = S.WORK_STATUS_INDEX[state];
   const slot = pool[idx];
   if (slot === undefined) {
-    console.error('[dsh-pet] work-status 档位索引越界：state=' + state + ' idx=' + idx);
+    console.error('[dsh-pet] work-status index out of range: state=' + state + ' idx=' + idx);
     return;
   }
   const name = S.pickSlot(slot, this.anim); // 数组槽位档内随机抽 1，且避开当前正播动画（避免连续重复，与浏览器一致）
@@ -166,7 +166,7 @@ PetSprite.prototype.showWhisper = function showWhisper(text, image, url, duratio
   if (anim !== false) {
     const pool = this.animations.events?.whisper;
     if (!pool || pool.length === 0) {
-      console.error('[dsh-pet] 配置缺少 animations.events.whisper，无法播放碎碎念动画');
+      console.error('[dsh-pet] config is missing animations.events.whisper; cannot play mutter animation');
       return;
     }
     // 整池随机抽 1 槽（避开当前正播动画，避免连续重复）；槽位若为数组候选再档内随机（与浏览器一致）
@@ -177,7 +177,7 @@ PetSprite.prototype.showWhisper = function showWhisper(text, image, url, duratio
       new Date().toTimeString().slice(0, 8) +
       ' whisper pet=' +
       this.pet.id +
-      (name === null ? ' （不联动动画）' : ' -> [' + name + ']') +
+      (name === null ? ' (no animation)' : ' -> [' + name + ']') +
       ' 「' +
       text +
       '」' +
@@ -226,13 +226,13 @@ PetSprite.prototype.showBalanceNow = function showBalanceNow(state, manual) {
   if (p === undefined) return;
   const pool = this.animations.events?.balance;
   if (!pool || pool.length === 0) {
-    console.error('[dsh-pet] 配置缺少 animations.events.balance，无法播放余额事件动画');
+    console.error('[dsh-pet] config is missing animations.events.balance; cannot play balance animation');
     return;
   }
   const idx = S.balanceEventIndex(p);
   const slot = pool[idx];
   if (!slot) {
-    console.error('[dsh-pet] balance 档位索引越界：p=' + p + ' idx=' + idx);
+    console.error('[dsh-pet] balance index out of range: p=' + p + ' idx=' + idx);
     return;
   }
   const name = S.pickSlot(slot, this.anim); // 数组槽位档内随机抽 1，且避开当前正播动画（避免连续重复，与浏览器一致）
@@ -251,7 +251,7 @@ function applyBalanceNotice(state, explicit) {
   if (notice.show) for (const s of sprites) s.showBalanceNotice(state, explicit);
   // 未登记服务商是配置事实（已由气泡说明），不再刷 console；其余原因照旧显式报错，绝不伪造余额
   if (state.reason !== 'unsupported') {
-    console.error('[dsh-pet] 余额查询失败 reason=' + state.reason + (state.message ? ' ' + state.message : ''));
+    console.error('[dsh-pet] balance query failed reason=' + state.reason + (state.message ? ' ' + state.message : ''));
   }
 }
 

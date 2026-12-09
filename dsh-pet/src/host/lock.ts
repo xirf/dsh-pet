@@ -53,10 +53,10 @@ export type LockCause = 'expired' | 'released' | 'preempted' | 'unknown';
 
 /** cause → 给人看的一句话（回执里的 message；reason 才是机器读的那个） */
 const CAUSE_TEXT: Record<LockCause, string> = {
-  expired: '占用已过期（没有及时续期）',
-  released: '占用已被释放',
-  preempted: '占用已被用户接管（拖拽/点击/隐藏/关闭）',
-  unknown: 'lock 不是当前生效的占用编号',
+  expired: 'Lock expired (not renewed in time)',
+  released: 'Lock was released',
+  preempted: 'Lock was taken over by the user (drag/click/hide/close)',
+  unknown: 'lock is not the currently active lock id',
 };
 
 /** 写进 `pets.<id>.lock` 的载荷（渲染端据此冻结/解冻） */
@@ -98,7 +98,7 @@ export type LockReleaseDecision =
   | { ok: false; reason: 'lock-lost'; cause: LockCause; message: string };
 
 /** ttl 合法性说明（路由与决策层共用同一条规则，免得两处走样） */
-const TTL_TEXT = `ttl 必须是 ${LOCK_MIN_TTL_MS}~${LOCK_MAX_TTL_MS} 之间的有限数字（毫秒）`;
+const TTL_TEXT = `ttl must be a finite number between ${LOCK_MIN_TTL_MS} and ${LOCK_MAX_TTL_MS} (ms)`;
 
 /**
  * ttl 规范化：缺省 / null → `fallback`；合法则原样；**非法返回 null**。
@@ -192,7 +192,7 @@ export class LockStore {
     if (rec === null) return { ok: true };
     if (provided && provided === rec.lockId) return { ok: true };
     if (!provided) {
-      return { ok: false, reason: 'lock-required', message: '这只桌宠正被占用，必须带 lock=<lockId>' };
+      return { ok: false, reason: 'lock-required', message: 'This pet is locked; lock=<lockId> is required' };
     }
     return { ok: false, reason: 'lock-lost', cause: 'unknown', message: CAUSE_TEXT.unknown };
   }
@@ -214,7 +214,7 @@ export class LockStore {
   acquire(args: { petId: string; lockId?: unknown; ttl?: unknown }): LockAcquireDecision {
     const { petId } = args;
     const renewId = normalizeLockId(args.lockId);
-    if (renewId === null) return { ok: false, reason: 'bad-request', message: 'lockId 必须是字符串' };
+    if (renewId === null) return { ok: false, reason: 'bad-request', message: 'lockId must be a string' };
     const rec = this.current(petId);
 
     if (renewId) {
@@ -232,7 +232,7 @@ export class LockStore {
     }
 
     if (rec !== null) {
-      return { ok: false, reason: 'locked', expiresAt: rec.expiresAt, message: '这只桌宠已被占用' };
+      return { ok: false, reason: 'locked', expiresAt: rec.expiresAt, message: 'This pet is already locked' };
     }
     const ttl = normalizeLockTtl(args.ttl, LOCK_DEFAULT_TTL_MS);
     if (ttl === null) return { ok: false, reason: 'bad-request', message: TTL_TEXT };
@@ -257,12 +257,12 @@ export class LockStore {
     const { petId } = args;
     const force = args.force === true;
     const releaseId = normalizeLockId(args.lockId);
-    if (releaseId === null) return { ok: false, reason: 'bad-request', message: 'lockId 必须是字符串' };
+    if (releaseId === null) return { ok: false, reason: 'bad-request', message: 'lockId must be a string' };
     if (force && releaseId) {
-      return { ok: false, reason: 'bad-request', message: 'lockId 与 force 只能给一个' };
+      return { ok: false, reason: 'bad-request', message: 'Give only one of lockId and force' };
     }
     if (!force && !releaseId) {
-      return { ok: false, reason: 'bad-request', message: 'lockId 或 force 必须给一个' };
+      return { ok: false, reason: 'bad-request', message: 'One of lockId or force is required' };
     }
     const rec = this.current(petId);
     if (rec === null) return { ok: true, petId, released: false }; // 幂等：没有锁可撤

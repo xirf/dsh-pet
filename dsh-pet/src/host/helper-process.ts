@@ -161,7 +161,7 @@ export function defaultElectronExe(): string {
 export interface EnsureElectronOptions {
   /** Electron 版本号（默认 43.3.0，可被 DSH_PET_ELECTRON_VERSION 覆盖）。 */
   version?: string;
-  /** 下载镜像（默认 npmmirror，可被 DSH_PET_ELECTRON_MIRROR 覆盖）。 */
+  /** 下载镜像（默认不设 = 官方 GitHub Releases，可被 DSH_PET_ELECTRON_MIRROR 覆盖）。 */
   mirror?: string;
   /** 单次下载超时（默认 10 分钟）。 */
   timeoutMs?: number;
@@ -175,7 +175,7 @@ export interface EnsureElectronOptions {
  */
 export async function ensureElectronDownload(options: EnsureElectronOptions = {}): Promise<string | undefined> {
   const version = options.version || process.env.DSH_PET_ELECTRON_VERSION || '43.3.0';
-  const mirror = options.mirror || process.env.DSH_PET_ELECTRON_MIRROR || 'https://npmmirror.com/mirrors/electron/';
+  const mirror = options.mirror || process.env.DSH_PET_ELECTRON_MIRROR || '';
   const timeoutMs = options.timeoutMs ?? 10 * 60 * 1000;
   const targetDir = electronLandingDir();
   const exe = defaultElectronExe();
@@ -206,7 +206,8 @@ export async function ensureElectronDownload(options: EnsureElectronOptions = {}
         artifactName: 'electron',
         // platform/arch 不传：@electron/get 用宿主平台与架构自动推断
         // （getHostArch 还处理 arm → armv7l 特例，比显式传 process.arch 更准）
-        mirrorOptions: { mirror: mirror.replace(/\/$/, '') + '/' },
+        // 不设镜像 = @electron/get 默认的官方 GitHub Releases（SHASUMS 与二进制同源于官方）
+        ...(mirror ? { mirrorOptions: { mirror: mirror.replace(/\/$/, '') + '/' } } : {}),
         downloadOptions: {
           signal: controller.signal,
           quiet: true, // 关掉 @electron/get 自己的进度条（stdout 走宿主日志，不进 bridge 协议）
@@ -396,7 +397,7 @@ export class HelperProcess {
     try {
       req = JSON.parse(line.slice(BRIDGE_PREFIX.length)) as BridgeRequest;
     } catch {
-      this.logger.warn?.('[dsh-pet desktop helper] bridge 协议行非法，已忽略');
+      this.logger.warn?.('[dsh-pet desktop helper] invalid bridge protocol line, ignored');
       return;
     }
     if (typeof req.id !== 'number') return;
@@ -463,7 +464,9 @@ export class HelperProcess {
     const child = this.child;
     if (!child) return;
     await waitForChildExit(child, timeoutMs, () => {
-      this.logger.warn?.(`dsh-pet desktop helper 未在 ${timeoutMs}ms 内退出，升级 SIGKILL（${reason}）`);
+      this.logger.warn?.(
+        `dsh-pet desktop helper did not exit within ${timeoutMs}ms, escalating to SIGKILL (${reason})`,
+      );
       try {
         child.kill('SIGKILL');
       } catch {

@@ -90,8 +90,8 @@ for (const f of required) {
 }
 
 // ---- 2. 至少有待机动画（播放必需）——单一 webm 格式（浏览器 + 桌面模式共用）----
-const idleWebm = join(ROOT, 'assets', 'webm', '待机呼吸休闲.webm');
-existsSync(idleWebm) ? ok('idle webm present') : fail('missing 待机呼吸休闲.webm thumb');
+const idleWebm = join(ROOT, 'assets', 'webm', 'idle-breathing.webm');
+existsSync(idleWebm) ? ok('idle webm present') : fail('missing idle-breathing.webm thumb');
 
 // ---- 3. 原始母版不得进 npm 包 ----
 // assets/ 根下若有 .webm 就是原始母版（播放素材在 assets/webm|mov 子目录）

@@ -15,7 +15,7 @@
  *     → 余额路由命中"未登记接口"分支 → `{ ok: false, reason: 'unsupported' }`
  *   - `credentials.resolve()` → 恒 `undefined` → 凭证类失败走 `credential-missing`
  *   - `llm.*` → 模型清单为空；生成调用直接抛错 → 碎碎念/对话明确失败，不会静默
- *   - `on(...)` → 不订阅任何事件：独立模式没有 DSH 会话，工作状态因此保持空闲
+ *   - `on(...)` → 收集监听器；外部（如 Claude Code hooks 经 `POST /session-event`）用 `emit` 喂会话事件
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -57,6 +57,8 @@ export interface StandaloneContext {
   failures: string[];
   /** 释放全部 effect：停桌面 Helper、清掉周期定时器 */
   dispose(): Promise<void>;
+  /** 向插件派发一个事件（与 Cordis `ctx.emit` 同语义），供外部会话源接入工作状态联动 */
+  emit(name: string, ...args: unknown[]): void;
 }
 
 /** 默认日志器：直接写控制台，格式与插件自身的 `[dsh-pet]` 前缀区分开 */
@@ -86,6 +88,7 @@ export function createStandaloneContext(options: StandaloneContextOptions): Stan
   const failures: string[] = [];
   /** effect 释放函数（后注册先释放，与 Cordis 的逆序释放一致） */
   const disposers: Array<() => unknown> = [];
+  const listeners = new Map<string, Set<(...args: unknown[]) => unknown>>();
   let disposed = false;
 
   const portOf = (): number => (typeof options.port === 'function' ? options.port() : options.port);
@@ -118,13 +121,16 @@ export function createStandaloneContext(options: StandaloneContextOptions): Stan
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         failures.push(message);
-        logger.error(`初始化某项失败（已跳过）：${message}`);
+        logger.error(`An init step failed (skipped): ${message}`);
         return undefined;
       }
     },
-    /** 独立模式没有 DSH 会话事件：不订阅，工作状态保持空闲 */
-    on(): () => void {
-      return () => {};
+    /** 收集监听器；独立模式的会话事件由外部经 `emit` 喂进来（没人喂时工作状态保持空闲） */
+    on(name: string, fn: (...args: unknown[]) => unknown): () => void {
+      const set = listeners.get(name) ?? new Set();
+      listeners.set(name, set);
+      set.add(fn);
+      return () => set.delete(fn);
     },
     logger,
     webServer,
@@ -172,7 +178,7 @@ export function createStandaloneContext(options: StandaloneContextOptions): Stan
         [Symbol.asyncIterator](): AsyncIterator<never> {
           return {
             next: async (): Promise<IteratorResult<never>> => {
-              throw new Error('dsh-pet standalone: 独立模式未接入模型（碎碎念/对话不可用）');
+              throw new Error('dsh-pet standalone: no model connected in standalone mode (mutter/chat unavailable)');
             },
           };
         },
@@ -184,6 +190,15 @@ export function createStandaloneContext(options: StandaloneContextOptions): Stan
     ctx: context,
     routes,
     failures,
+    emit(name: string, ...args: unknown[]): void {
+      for (const fn of listeners.get(name) ?? []) {
+        try {
+          fn(...args);
+        } catch (error) {
+          logger.warn(`Event ${name} handler failed: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    },
     async dispose(): Promise<void> {
       if (disposed) return;
       disposed = true;
@@ -191,7 +206,7 @@ export function createStandaloneContext(options: StandaloneContextOptions): Stan
         try {
           await dispose();
         } catch (error) {
-          logger.warn(`释放某项失败：${error instanceof Error ? error.message : String(error)}`);
+          logger.warn(`A dispose step failed: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
     },

@@ -60,10 +60,10 @@ export async function queryBalance(
   let key = '';
   if (def.credential.mode === 'ref') {
     const resolved = await resolveKey(def.credential.ref);
-    if (!resolved) return failed(provider, 'credential-missing', '缺少凭证 ' + def.credential.ref);
+    if (!resolved) return failed(provider, 'credential-missing', 'Missing credential ' + def.credential.ref);
     key = resolved;
   } else if (!resolveAccount) {
-    return failed(provider, 'credential-missing', '缺少账号服务（' + provider + '）');
+    return failed(provider, 'credential-missing', 'Missing account service (' + provider + ')');
   }
 
   try {

@@ -144,8 +144,8 @@ export function decideAnim(args: {
 
   const name = typeof args.name === 'string' ? args.name.trim() : '';
   const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
-  if (name && rawUrl) return { ok: false, reason: 'bad-request', message: 'name 与 url 只能给一个' };
-  if (!name && !rawUrl) return { ok: false, reason: 'bad-request', message: 'name 或 url 必须给一个' };
+  if (name && rawUrl) return { ok: false, reason: 'bad-request', message: 'Give only one of name and url' };
+  if (!name && !rawUrl) return { ok: false, reason: 'bad-request', message: 'One of name or url is required' };
 
   // facing **可选**：没给（undefined / null——调用方复用 body 模板时两种都常见）→ **不动朝向**，
   // 保持宠物当前朝向，而不是"回落 left"。给了就必须合法：非法值不静默忽略（与 /position 的 mode
@@ -153,7 +153,7 @@ export function decideAnim(args: {
   let facing: PetFacing | undefined;
   if (args.facing !== undefined && args.facing !== null) {
     const f = petFacing(args.facing);
-    if (f === null) return { ok: false, reason: 'bad-request', message: 'facing 必须是 left / right' };
+    if (f === null) return { ok: false, reason: 'bad-request', message: 'facing must be left / right' };
     facing = f;
   }
 
@@ -161,19 +161,19 @@ export function decideAnim(args: {
   // `requested || active || 'main'`——`active` 是"当前桌宠" = **有效宠物列表第一只**，
   // 落点随用户 /pet 操作而变，第三方无从预期，所以整条缺省链已删除（issue #122 第 1 条）。
   const petId = String(requested ?? '').trim();
-  if (!petId) return { ok: false, reason: 'pet-required', message: 'pet 必填：要指定操作哪只桌宠' };
+  if (!petId) return { ok: false, reason: 'pet-required', message: 'pet is required: specify which pet to act on' };
   // **一次查找同时给出"存在性"与"所属条目"**（动画池按条目取）：校验与取值用同一份结果，
   // 后面不必再查一次，也就不留"查不到时兜底 main"那种**不可达分支**（老代码允许 pet 缺省，
   // 那时确实可能查不到）。
   const found = findPetInstance(cfg, petId);
-  if (!found) return { ok: false, reason: 'unknown-pet', message: '没有这只桌宠：' + petId };
+  if (!found) return { ok: false, reason: 'unknown-pet', message: 'No such pet: ' + petId };
 
   // url 形态：地址合法即放行。**不查动画池、也不要求素材真的取得到**——播放端对取不到的地址
   // 没有兜底（浏览器 fetch 失败 / 桌面 video error），会经回执如实报 failed，而不是在这里猜。
   if (rawUrl) {
     const url = normalizeHttpUrl(rawUrl);
     if (url === null) {
-      return { ok: false, reason: 'bad-request', message: 'url 必须是 http/https 的完整地址' };
+      return { ok: false, reason: 'bad-request', message: 'url must be a full http/https address' };
     }
     return { ok: true, petId, url, facing };
   }
@@ -182,7 +182,7 @@ export function decideAnim(args: {
   // 所以必须在这里拦住，而不是写进 S 让前端白跑一趟。
   const allowed = animationNames(found.conf.animations);
   if (!allowed.includes(name)) {
-    return { ok: false, reason: 'unknown-animation', message: '没有这个动画：' + name };
+    return { ok: false, reason: 'unknown-animation', message: 'No such animation: ' + name };
   }
 
   return { ok: true, petId, name, facing };

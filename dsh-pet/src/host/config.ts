@@ -198,7 +198,7 @@ export function migrateUserConfig(paths: ConfigPaths, log?: (message: string) =>
   } catch {
     return false; // 迁移失败：读取侧回落旧路径，不影响使用
   }
-  log?.(`用户配置已迁移到 JSONC：${legacy} → ${paths.userFile}`);
+  log?.(`User config migrated to JSONC: ${legacy} → ${paths.userFile}`);
   return true;
 }
 
@@ -459,7 +459,7 @@ function mergeEntry(
       continue;
     }
     if (!topFieldValid(key, own)) {
-      warnOnce(`${label}:${key}`, `「${label}」的 ${key} 非法，已取默认值`);
+      warnOnce(`${label}:${key}`, `"${label}": invalid ${key}, using default`);
       out[key] = base[key];
       continue;
     }
@@ -477,7 +477,7 @@ function mergePets(
 ): Record<string, unknown>[] {
   const basePet: Record<string, unknown> = basePets[0] ?? {};
   if (!Array.isArray(raw) || raw.length === 0) {
-    warnOnce(`${label}:pets`, `「${label}」的 pets 缺失或为空，已取默认宠物列表`);
+    warnOnce(`${label}:pets`, `"${label}": pets missing or empty, using default pet list`);
     return basePets;
   }
   const out: Record<string, unknown>[] = [];
@@ -486,7 +486,10 @@ function mergePets(
     if (pet) out.push(pet);
   }
   if (out.length === 0) {
-    warnOnce(`${label}:pets`, `「${label}」的 pets 全部被跳过（id 非法/重复/冲突），已取默认宠物列表`);
+    warnOnce(
+      `${label}:pets`,
+      `"${label}": all pets skipped (invalid/duplicate/conflicting ids), using default pet list`,
+    );
     return basePets;
   }
   return out;
@@ -498,7 +501,7 @@ function petNumber(own: unknown, def: unknown, min: number, label: string, field
   if (own !== undefined && own !== null && Number.isFinite(n) && n >= min) return n;
   // 缺失 = 常态（文件宠物可只写 id/name 等少量字段），静默取默认；显式写了但非法才是真异常
   if (own !== undefined && own !== null) {
-    warnOnce(`${label}:${field}:${id}`, `宠物「${id}」的 ${field} 非法，已取默认值`);
+    warnOnce(`${label}:${field}:${id}`, `Pet "${id}": invalid ${field}, using default`);
   }
   return Number(def);
 }
@@ -507,7 +510,7 @@ function petNumber(own: unknown, def: unknown, min: number, label: string, field
 function petBool(own: unknown, def: unknown, label: string, field: string, id: string): boolean {
   if (typeof own === 'boolean') return own;
   if (own !== undefined && own !== null) {
-    warnOnce(`${label}:${field}:${id}`, `宠物「${id}」的 ${field} 非法，已取默认值`);
+    warnOnce(`${label}:${field}:${id}`, `Pet "${id}": invalid ${field}, using default`);
   }
   return Boolean(def);
 }
@@ -523,7 +526,7 @@ function petEnum(
 ): string {
   if (typeof own === 'string' && set.has(own)) return own;
   if (own !== undefined && own !== null) {
-    warnOnce(`${label}:${field}:${id}`, `宠物「${id}」的 ${field} 非法，已取默认值`);
+    warnOnce(`${label}:${field}:${id}`, `Pet "${id}": invalid ${field}, using default`);
   }
   return typeof def === 'string' ? def : '';
 }
@@ -538,14 +541,17 @@ function mergePet(
   const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const id = typeof p.id === 'string' ? p.id.trim() : '';
   if (!id || id.length > 64 || ID_FORBIDDEN.test(id) || seenIds.has(id)) {
-    warnOnce(`${label}:id:${id || '(空)'}`, `「${label}」的宠物 id「${id || '(空)'}」非法、重复或已存在，已跳过该实例`);
+    warnOnce(
+      `${label}:id:${id || '(empty)'}`,
+      `"${label}": pet id "${id || '(empty)'}" is invalid, duplicate or already exists; skipped`,
+    );
     return null;
   }
   seenIds.add(id);
   // name：缺失/空 → 按该宠物 id 处理（既定规则：可重复，不继承默认名字）
   const rawName = typeof p.name === 'string' ? p.name.trim() : '';
   const name = rawName || id;
-  if (!rawName) warnOnce(`${label}:name:${id}`, `宠物「${id}」缺少 name，已按 id 处理`);
+  if (!rawName) warnOnce(`${label}:name:${id}`, `Pet "${id}" has no name; using its id`);
 
   // position：逐子字段合并（缺失 → 静默取默认；显式写但非法 → 告警 + 默认）
   const basePos = base.position && typeof base.position === 'object' ? (base.position as Record<string, unknown>) : {};
@@ -575,7 +581,8 @@ function mergePet(
  */
 export function readAllConfig(paths: ConfigPaths): Record<string, Record<string, unknown>> {
   const base = readJsonc(paths.defaultFile);
-  if (!base) throw new Error('dsh-pet: 内置默认配置缺失或解析失败（安装损坏）：' + paths.defaultFile);
+  if (!base)
+    throw new Error('dsh-pet: built-in default config missing or unparseable (broken install): ' + paths.defaultFile);
   const basePets = Array.isArray(base.pets) ? (base.pets as Record<string, unknown>[]) : [];
   const seenIds = new Set<string>();
   const out: Record<string, Record<string, unknown>> = {};
@@ -584,7 +591,7 @@ export function readAllConfig(paths: ConfigPaths): Record<string, Record<string,
   const userFile = effectiveUserFile(paths);
   const mainOverlay = userFile ? readJsonc(userFile) : undefined;
   if (userFile && !mainOverlay) {
-    warnOnce('file:' + userFile, '用户主配置解析失败，已按无用户配置处理：' + userFile);
+    warnOnce('file:' + userFile, 'Failed to parse user config, ignoring it: ' + userFile);
   }
   out.main = mergeEntry(base, mainOverlay, 'main-config.jsonc', basePets, seenIds);
 
@@ -594,7 +601,7 @@ export function readAllConfig(paths: ConfigPaths): Record<string, Record<string,
   for (const file of scanPetFiles(paths.petDir)) {
     const parsed = readJsonc(file.path);
     if (!parsed) {
-      warnOnce('file:' + file.path, '文件宠物配置解析失败，已跳过：' + file.path);
+      warnOnce('file:' + file.path, 'Failed to parse pet pack config, skipped: ' + file.path);
       continue;
     }
     out[file.prefix] = mergeEntry(filePetBase, parsed, file.prefix + '-config.json', basePets, seenIds);
@@ -654,7 +661,7 @@ export function saveUserConfig(
     // 显示名：可重复不校验唯一；缺失/留空/非字符串 → 按该宠物 id 处理（兼容旧配置）并告警
     let name = typeof pp.name === 'string' ? pp.name.trim() : '';
     if (!name) {
-      console.warn(`dsh-pet: pet「${id}」缺少 name，已按默认 ${id}（宠物 id）处理`);
+      console.warn(`dsh-pet: pet "${id}" has no name; defaulting to ${id} (pet id)`);
       name = id;
     }
     const balanceEnabled = pp.balanceEnabled;

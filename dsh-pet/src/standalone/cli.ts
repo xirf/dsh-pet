@@ -42,8 +42,8 @@ async function run(logger: StandaloneLogger, options: { port: number }): Promise
   // 预检：包内默认配置读不到时宿主半边必然每请求失败；早给可操作的诊断，别让用户对着空桌面猜
   if (!existsSync(paths.defaultFile)) {
     logger.error(
-      `包内默认配置缺失：${paths.defaultFile}。若你是在直接跑源码（包根被解析成了 src/），` +
-        '请改用构建产物：npm run bundle 后 node lib/standalone.js（或 npm run standalone）。',
+      `Built-in default config missing: ${paths.defaultFile}. If you are running the source directly (package root resolved to src/), ` +
+        'use the build output instead: npm run bundle, then node lib/standalone.js (or npm run standalone).',
     );
     process.exitCode = 1;
     return;
@@ -66,6 +66,7 @@ async function run(logger: StandaloneLogger, options: { port: number }): Promise
       uptimeSec: Math.round(process.uptime()),
     }),
     onShutdown: () => forwardShutdown(),
+    onSessionEvent: (session, event) => context.emit('session/event', session, event),
   });
   portRef.value = server.port;
 
@@ -73,17 +74,17 @@ async function run(logger: StandaloneLogger, options: { port: number }): Promise
   const shutdown = async (reason: string): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
-    logger.info(`收尾（${reason}）…`);
+    logger.info(`Shutting down (${reason})…`);
     // 先释放插件注册的 effect（停桌面 Helper、清周期定时器），再关服务
     await context.dispose();
     await server.close();
-    logger.info('已退出。');
+    logger.info('Exited.');
   };
   const requestShutdown = (reason: string): void => {
     shutdown(reason)
       .then(() => process.exit(0))
       .catch((error: unknown) => {
-        logger.error(`收尾失败：${error instanceof Error ? error.message : String(error)}`);
+        logger.error(`Shutdown failed: ${error instanceof Error ? error.message : String(error)}`);
         process.exit(1);
       });
   };
@@ -98,31 +99,33 @@ async function run(logger: StandaloneLogger, options: { port: number }): Promise
   let configSource = paths.userFile;
   try {
     pets = flattenPetList(readAllConfig(paths));
-    if (!existsSync(paths.userFile)) configSource = `${paths.userFile}（不存在 → 用包内默认）`;
+    if (!existsSync(paths.userFile)) configSource = `${paths.userFile} (missing → using built-in default)`;
   } catch (error) {
     logger.warn(
-      `读配置失败（服务照常运行，相关端点会显式报错）：${error instanceof Error ? error.message : String(error)}`,
+      `Failed to read config (server keeps running; affected endpoints will report errors): ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   const desktopVisible = pets.filter(isDesktopVisible);
   for (const line of [
     '',
-    '===== dsh-pet 独立模式（不需要 DSH）=====',
-    `  插件        dsh-pet@${packageVersion(packageRoot)}  ${packageRoot}`,
-    `  路由        http://127.0.0.1:${server.port}/dsh-pet-7340/`,
-    `  配置        ${configSource}`,
-    `  宠物        ${describePets(pets)}`,
+    '===== dsh-pet standalone mode (no DSH needed) =====',
+    `  Plugin      dsh-pet@${packageVersion(packageRoot)}  ${packageRoot}`,
+    `  Routes      http://127.0.0.1:${server.port}/dsh-pet-7340/`,
+    `  Config      ${configSource}`,
+    `  Pets        ${describePets(pets)}`,
     desktopVisible.length === 0
-      ? '  桌面小窗    0 只：display 需要 desktop 或 both 才会出现透明小窗（服务仍在运行）'
-      : `  桌面小窗    ${desktopVisible.length} 只`,
-    '  不可用      余额 / 碎碎念 / 对话 / 系统通知（依赖 DSH 的凭证、模型与会话）',
-    '  退出        Ctrl+C，或 POST /shutdown',
+      ? '  Desktop     0 windows: display must be desktop or both to show a window (server still running)'
+      : `  Desktop     ${desktopVisible.length} window(s)`,
+    '  Unavailable balance / mutter / chat / notifications (need DSH credentials, models and sessions)',
+    '  Quit        Ctrl+C, or POST /shutdown',
     '',
   ]) {
     logger.info(line);
   }
   if (context.failures.length > 0) {
-    logger.warn(`初始化期间有 ${context.failures.length} 项失败（见上方日志）；路由仍可用，相关端点会显式报错`);
+    logger.warn(
+      `${context.failures.length} item(s) failed during init (see log above); routes still work, affected endpoints will report errors`,
+    );
   }
 }
 

@@ -32,6 +32,8 @@ export interface StandaloneServerOptions {
   status?: () => unknown;
   /** `/shutdown` 被请求时通知调用方收尾（独立模式的脚本化停机） */
   onShutdown?: () => void;
+  /** `POST /session-event` 收到的 `{ session, event }`（外部会话源，如 Claude Code hooks） */
+  onSessionEvent?: (session: unknown, event: unknown) => void;
 }
 
 export interface StandaloneServer {
@@ -41,6 +43,7 @@ export interface StandaloneServer {
 }
 
 const CORS_HEADERS: Record<string, string> = {
+  // 跨源网页已被 isLocalRequest 挡掉；这里只给本机工具页（127.0.0.1 上的 api-tester 等）用
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers': 'content-type',
@@ -84,7 +87,7 @@ function sendText(res: ServerResponse, status: number, body: string): void {
 /** handler 抛错时的收口：头已发出就断连（与插件 sendFile 的错误口径一致），否则 500 JSON */
 function fail(res: ServerResponse, error: unknown, logger: StandaloneLogger): void {
   const message = error instanceof Error ? error.message : String(error);
-  logger.error(`路由处理异常：${message}`);
+  logger.error(`Route handler error: ${message}`);
   if (res.headersSent) {
     res.destroy();
     return;
@@ -92,15 +95,33 @@ function fail(res: ServerResponse, error: unknown, logger: StandaloneLogger): vo
   sendJson(res, 500, { error: message });
 }
 
+/** 只认本机：Host 必须是回环（挡 DNS rebinding），带 Origin 时也必须是回环（挡任意网页跨站 POST） */
+const LOOPBACK = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
+export function isLocalRequest(headers: IncomingMessage['headers'] | undefined): boolean {
+  const host = headers?.host;
+  if (host !== undefined && !LOOPBACK.test(host)) return false;
+  const origin = headers?.origin;
+  if (origin === undefined || origin === 'null') return origin === undefined;
+  try {
+    return LOOPBACK.test(new URL(origin).host);
+  } catch {
+    return false;
+  }
+}
+
 /** 建一个请求监听器（导出以便单测直接驱动，不必真的起 socket） */
 export function createRequestListener(
   options: StandaloneServerOptions,
 ): (req: IncomingMessage, res: ServerResponse) => void {
-  const { routes, logger, status, onShutdown } = options;
+  const { routes, logger, status, onShutdown, onSessionEvent } = options;
   return (req, res) => {
     const method = req.method ?? 'GET';
     const pathname = pathnameOf(req.url);
     logger.debug(`${method} ${pathname}`);
+    if (!isLocalRequest(req.headers)) {
+      sendText(res, 403, 'dsh-pet-standalone: only local requests are accepted');
+      return;
+    }
 
     if (method === 'OPTIONS') {
       res.writeHead(204, CORS_HEADERS);
@@ -118,12 +139,32 @@ export function createRequestListener(
       return;
     }
 
+    if (pathname === '/session-event' && method === 'POST') {
+      let raw = '';
+      req.setEncoding('utf8');
+      req.on('data', (chunk: string) => {
+        raw += chunk;
+        if (raw.length > 65536) req.destroy(); // ponytail: 只收小 JSON，超限直接断
+      });
+      req.on('end', () => {
+        try {
+          const body = JSON.parse(raw) as { session?: unknown; event?: unknown };
+          if (!body || typeof body.event !== 'object' || body.event === null) throw new Error('event required');
+          onSessionEvent?.(body.session ?? { id: 'external' }, body.event);
+          sendJson(res, 200, { ok: true });
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error instanceof Error ? error.message : String(error) });
+        }
+      });
+      return;
+    }
+
     const route = routes.find((candidate) => matches(candidate, pathname));
     if (route === undefined) {
       sendText(
         res,
         404,
-        `dsh-pet-standalone: 没有匹配的路由（已注册：${routes.map((item) => item.path).join(', ') || '无'}）`,
+        `dsh-pet-standalone: no matching route (registered: ${routes.map((item) => item.path).join(', ') || 'none'})`,
       );
       return;
     }
@@ -155,14 +196,14 @@ async function bindFirstFree(server: HttpServer, preferred: number, logger: Stan
       // 真实端口必须回读 address()：传 0 时监听端口由系统分配，不等于请求值
       const address = server.address();
       const bound = typeof address === 'object' && address !== null ? address.port : port;
-      if (preferred > 0 && bound !== preferred) logger.warn(`端口 ${preferred} 被占用，改用 ${bound}`);
+      if (preferred > 0 && bound !== preferred) logger.warn(`Port ${preferred} is in use, using ${bound}`);
       return bound;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       if (code !== 'EADDRINUSE') throw error;
     }
   }
-  throw new Error(`从 ${preferred} 起连续 ${PORT_SCAN_LIMIT} 个端口都被占用`);
+  throw new Error(`All ${PORT_SCAN_LIMIT} ports starting at ${preferred} are in use`);
 }
 
 /**
@@ -175,7 +216,7 @@ export async function listenStandaloneServer(options: StandaloneServerOptions): 
   // 客户端半截请求（扫描器、被中断的连接）不该变成未捕获异常刷屏
   server.on('clientError', (_error, socket) => socket.destroy());
   const port = await bindFirstFree(server, options.port ?? DEFAULT_STANDALONE_PORT, options.logger);
-  options.logger.info(`独立模式服务已监听 http://127.0.0.1:${port}/`);
+  options.logger.info(`Standalone server listening on http://127.0.0.1:${port}/`);
   return {
     port,
     async close(): Promise<void> {

@@ -51,11 +51,11 @@ export function parseArgs(argv: string[]): { options: CliOptions } | { error: st
       if (arg === '--port') index += 1;
       const value = Number(raw);
       if (!Number.isInteger(value) || value < 1 || value > 65535) {
-        return { error: `--port 需要 1..65535 的整数端口，收到 ${JSON.stringify(raw)}` };
+        return { error: `--port needs an integer port in 1..65535, got ${JSON.stringify(raw)}` };
       }
       options.port = value;
     } else {
-      return { error: `未知参数：${arg}` };
+      return { error: `Unknown argument: ${arg}` };
     }
   }
   return { options };
@@ -78,7 +78,7 @@ export function configPathsFor(root: string, home: string): ConfigPaths {
 
 /** 宠物列表的展示串：`display` 原样打印，由用户确认（独立模式不替用户改配置） */
 export function describePets(pets: Record<string, unknown>[]): string {
-  if (pets.length === 0) return '（没有宠物：配置里 pets 为空）';
+  if (pets.length === 0) return '(no pets: pets is empty in the config)';
   return pets
     .map((pet) => `${String(pet.id ?? '?')}(size=${String(pet.size ?? '?')}, display=${String(pet.display ?? '?')})`)
     .join('  ');

@@ -15,7 +15,7 @@
  * 环境变量：
  *   DSH_HOME                     DSH 主目录（默认 ~/.dsh）
  *   DSH_PET_ELECTRON_VERSION     Electron 版本（默认 43.3.0）
- *   DSH_PET_ELECTRON_MIRROR      镜像地址（默认 npmmirror，国内可达）
+ *   DSH_PET_ELECTRON_MIRROR      镜像地址（默认不设 = 官方 GitHub Releases；国内可设 npmmirror）
  */
 
 import { existsSync, mkdirSync } from 'node:fs';
@@ -25,7 +25,7 @@ import extract from '@electron-internal/extract-zip';
 
 const HOME = process.env.DSH_HOME || join(process.env.USERPROFILE || process.env.HOME || '', '.dsh');
 const VERSION = process.env.DSH_PET_ELECTRON_VERSION || '43.3.0';
-const MIRROR = process.env.DSH_PET_ELECTRON_MIRROR || 'https://npmmirror.com/mirrors/electron/';
+const MIRROR = process.env.DSH_PET_ELECTRON_MIRROR || '';
 const TARGET_DIR = resolve(HOME, 'electron');
 
 // ---------- 平台适配（win32 / darwin / linux）----------
@@ -51,7 +51,7 @@ async function main() {
     version: `v${VERSION}`,
     artifactName: 'electron',
     // platform/arch 不传：@electron/get 用宿主平台与架构自动推断
-    mirrorOptions: { mirror: MIRROR.replace(/\/$/, '') + '/' },
+    ...(MIRROR ? { mirrorOptions: { mirror: MIRROR.replace(/\/$/, '') + '/' } } : {}),
     downloadOptions: { quiet: true },
   });
   await extract(zipPath, { dir: TARGET_DIR });
