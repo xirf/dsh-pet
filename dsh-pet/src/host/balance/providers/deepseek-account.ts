@@ -24,13 +24,13 @@ export function parseAccountBalance(
   snapshot: AccountBalanceSnapshot | null | undefined,
   provider: string,
 ): BalanceSuccess {
-  if (!snapshot) throw new Error('dsh-pet: 账号未登录（deepseek-account）');
-  if (snapshot.status !== 'ready') throw new Error('dsh-pet: 账号余额查询失败');
+  if (!snapshot) throw new Error('dsh-pet: account not signed in (deepseek-account)');
+  if (snapshot.status !== 'ready') throw new Error('dsh-pet: account balance query failed');
   const wallets = Array.isArray(snapshot.value) ? snapshot.value : [];
   // 充值钱包为空 = 这个账号没有可展示的余额（常见于只送不充的新号）→ 报错而非显示 ¥0.00
-  if (wallets.length === 0) throw new Error('dsh-pet: 账号没有充值钱包余额');
+  if (wallets.length === 0) throw new Error('dsh-pet: account has no top-up wallet balance');
   const first = obj(wallets[0] as unknown);
-  if (!first) throw new Error('dsh-pet: 账号钱包结构非法');
+  if (!first) throw new Error('dsh-pet: invalid account wallet structure');
   const currency = typeof first.currency === 'string' && first.currency.length > 0 ? first.currency : 'CNY';
   const toppedUp = money(first.balance, 'balance');
   // 赠送钱包：与充值同币种的那个（币种不同不硬配，见下）
@@ -63,7 +63,7 @@ export const deepseekAccount: BalanceProvider = {
   async fetch({ provider, resolveAccount }) {
     // queryBalance 对 mode === 'none' 已保证 resolveAccount 在场（否则落 credential-missing）；
     // 这里是"不变量守卫"，只会在接线被改坏时触发。
-    if (!resolveAccount) throw new Error('dsh-pet: 缺少账号服务（' + provider + '）');
+    if (!resolveAccount) throw new Error('dsh-pet: missing account service (' + provider + ')');
     return parseAccountBalance(await resolveAccount(), provider);
   },
 };

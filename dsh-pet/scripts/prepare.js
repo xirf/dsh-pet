@@ -76,6 +76,8 @@ const keep = [
   'assets/logo.png',
   'scripts/ensure-electron.mjs',
   'cordis.patch.yml',
+  // Claude Code hook 桥（bin: dsh-pet-claude-hook）：独立模式下把 Claude Code 会话喂给工作状态联动
+  'scripts/claude-hook.mjs',
 ];
 writeFileSync(PKG, JSON.stringify({ ...pkg, files: keep }, null, 2) + '\n', 'utf8');
 console.log(`[prepare] ✓ package.json files=[${keep.join(', ')}]`);

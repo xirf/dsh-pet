@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 
 import type { RegisteredRoute, StandaloneLogger } from './context.ts';
-import { createRequestListener, listenStandaloneServer } from './server.ts';
+import { createRequestListener, isLocalRequest, listenStandaloneServer } from './server.ts';
 
 /** 静默日志器（测试只断言行为） */
 const silent: StandaloneLogger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
@@ -230,5 +230,40 @@ describe('listenStandaloneServer —— 端口与关闭', () => {
     assert.equal(inside.status, 200);
     const outside = await fetch(`http://127.0.0.1:${server.port}/whatever`);
     assert.equal(outside.status, 404);
+  });
+});
+
+describe('POST /session-event（外部会话源，如 Claude Code hooks）', () => {
+  test('合法 JSON → 转给 onSessionEvent 并回 200；非法 → 400 且不转发', async () => {
+    const got: unknown[][] = [];
+    const server = await listenStandaloneServer({
+      routes: [],
+      logger: silent,
+      port: 0,
+      onSessionEvent: (session, event) => got.push([session, event]),
+    });
+    try {
+      const url = `http://127.0.0.1:${server.port}/session-event`;
+      const ok = await fetch(url, {
+        method: 'POST',
+        body: JSON.stringify({ session: { id: 's1' }, event: { type: 'turn/start' } }),
+      });
+      assert.equal(ok.status, 200);
+      const bad = await fetch(url, { method: 'POST', body: '{"session":1}' });
+      assert.equal(bad.status, 400);
+      assert.deepEqual(got, [[{ id: 's1' }, { type: 'turn/start' }]]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe('isLocalRequest（挡跨站网页与 DNS rebinding）', () => {
+  test('本机放行，外站 Origin / 非回环 Host 拒绝', () => {
+    assert.equal(isLocalRequest({ host: '127.0.0.1:3080' }), true);
+    assert.equal(isLocalRequest({ host: 'localhost:3080', origin: 'http://127.0.0.1:5000' }), true);
+    assert.equal(isLocalRequest({ host: '127.0.0.1:3080', origin: 'https://evil.example' }), false);
+    assert.equal(isLocalRequest({ host: '127.0.0.1:3080', origin: 'null' }), false);
+    assert.equal(isLocalRequest({ host: 'evil.example:3080' }), false);
   });
 });

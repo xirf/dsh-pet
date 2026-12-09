@@ -43,7 +43,8 @@
   "type": "module",
   "main": "lib/index.js",
   "bin": {
-    "dsh-pet-standalone": "lib/standalone.js"
+    "dsh-pet-standalone": "lib/standalone.js",
+    "dsh-pet-claude-hook": "scripts/claude-hook.mjs"
   },
   "exports": {
     ".": {
@@ -69,7 +70,8 @@
     "assets/config.jsonc",
     "assets/logo.png",
     "scripts/ensure-electron.mjs",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "scripts/claude-hook.mjs"
   ],
   "scripts": {
     "bundle": "tsdown",

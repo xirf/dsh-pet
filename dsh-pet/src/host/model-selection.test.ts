@@ -20,7 +20,7 @@ function ctxOf(sel: ModelRef | undefined | 'throw'): { agentDefaultModel: { curr
   return {
     agentDefaultModel: {
       currentSelection: () => {
-        if (sel === 'throw') throw new Error('当前对话未配置模型');
+        if (sel === 'throw') throw new Error('No model configured for the current conversation');
         return sel as unknown as ModelRef;
       },
     },

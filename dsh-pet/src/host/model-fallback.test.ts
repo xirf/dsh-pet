@@ -32,7 +32,7 @@ function fakeCtx(current: ModelRef | 'throw', behavior: Record<string, Behavior>
   const ctx = {
     agentDefaultModel: {
       currentSelection: (): ModelRef => {
-        if (current === 'throw') throw new Error('当前对话未配置模型');
+        if (current === 'throw') throw new Error('No model configured for the current conversation');
         return current;
       },
     },
@@ -105,7 +105,11 @@ describe('generateWhisper —— 配置模型优先、失败回落当前对话',
   test('两边都拿不到模型 → provider-missing，且一次都不调用 LLM', async () => {
     const { ctx, calls } = fakeCtx('throw', {});
     const r = await generateWhisper(ctx, '人设', undefined, undefined);
-    assert.deepEqual(r, { ok: false, reason: 'provider-missing', message: '当前对话未配置模型' });
+    assert.deepEqual(r, {
+      ok: false,
+      reason: 'provider-missing',
+      message: 'No model configured for the current conversation',
+    });
     assert.deepEqual(calls, []);
   });
 
@@ -135,7 +139,11 @@ describe('generateChat —— 同一套回落规则（chatModel）', () => {
   test('两边都拿不到模型 → provider-missing，且一次都不调用 LLM', async () => {
     const { ctx, calls } = fakeCtx('throw', {});
     const r = await generateChat(ctx, '人设', [], '在吗', [], undefined);
-    assert.deepEqual(r, { ok: false, reason: 'provider-missing', message: '当前对话未配置模型' });
+    assert.deepEqual(r, {
+      ok: false,
+      reason: 'provider-missing',
+      message: 'No model configured for the current conversation',
+    });
     assert.deepEqual(calls, []);
   });
 });
@@ -168,6 +176,6 @@ describe('调用形状 —— 调用身份与真实失败原因', () => {
   test('空流且无终止块 → 仍是"模型未返回文本"（旧行为逐字不变）', async () => {
     const { ctx } = fakeCtx(CURRENT, { configured: 'empty', current: 'empty' });
     const r = await generateChat(ctx, '人设', [], '在吗', [], CONFIGURED);
-    assert.equal(r.ok === false && r.message, '模型未返回文本');
+    assert.equal(r.ok === false && r.message, 'Model returned no text');
   });
 });

@@ -20,7 +20,7 @@ export const deepseekOfficial: BalanceProvider = {
     const body: unknown = await res.json();
     const infos = (body as { balance_infos?: unknown })?.balance_infos;
     if (!Array.isArray(infos) || infos.length === 0)
-      throw new Error('dsh-pet: deepseek balance 响应缺少 balance_infos');
+      throw new Error('dsh-pet: deepseek balance response missing balance_infos');
     const first = infos[0] as Record<string, unknown>;
     return {
       ok: true,

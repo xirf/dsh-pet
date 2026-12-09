@@ -28,7 +28,7 @@
 function showError(message) {
   console.error('[dsh-pet] ' + message);
   window.__dshPetDebug.configOk = false;
-  errorEl.textContent = 'dsh-pet 配置错误：' + message;
+  errorEl.textContent = 'dsh-pet config error: ' + message;
   errorEl.classList.add('visible');
 }
 function hideError() {
@@ -73,14 +73,20 @@ async function boot() {
     document.documentElement.style.setProperty('--dsh-pet-font-family', S.fontStackOf(cfg.font.family));
     const pets = cfg.pets.filter((p) => S.isDesktopVisible(p.display));
     if (pets.length === 0) {
-      showError('配置中没有 display 为 desktop/both 的宠物，桌面模式不显示宠物');
+      showError('No pet has display set to desktop/both, so nothing is shown on the desktop');
       scheduleReboot();
       return;
     }
     // 本窗口只承载一只宠物：petIndex 由主进程按 DSH_PET_PETS 顺序注入
     const pet = pets[CONFIG.petIndex];
     if (!pet) {
-      showError('petIndex=' + CONFIG.petIndex + ' 超出桌面宠物列表（共 ' + pets.length + ' 只），本窗口不创建宠物');
+      showError(
+        'petIndex=' +
+          CONFIG.petIndex +
+          ' is outside the desktop pet list (' +
+          pets.length +
+          ' pets); no pet in this window',
+      );
       scheduleReboot();
       return;
     }
@@ -91,7 +97,7 @@ async function boot() {
     for (const s of sprites) s.playIdle();
     startLoops();
   } catch (e) {
-    showError('配置加载失败：' + (e && e.message ? String(e.message) : String(e)));
+    showError('Failed to load config: ' + (e && e.message ? String(e.message) : String(e)));
     scheduleReboot();
   }
 }

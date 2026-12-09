@@ -50,9 +50,9 @@ const TIMEOUT_MS = 60_000;
 /** 配图指令：附在 user 正文之后（紧邻回答位置，模型更容易遵守） */
 function imageInstruction(pool: MemeEntry[]): string {
   return (
-    '\n\n[配图] 回复结尾可选附一张表情包给用户看，从下列清单里挑最贴合当前语境的：\n' +
+    '\n\n[Sticker] You may optionally attach one sticker at the end of your reply; pick the best fit for the context from this list:\n' +
     memeCatalog(pool) +
-    '\n挑中就在回复最后另起一行写 [图:名称]（名称原样照抄）；没有合适的就完全不要写这个标记。'
+    '\nIf you pick one, put [图:name] on a new last line (copy the name exactly); if none fits, omit the marker entirely.'
   );
 }
 
@@ -77,11 +77,11 @@ export async function generateChat(
   // 候选链：配置的模型优先 → 当前对话的模型兜底（chatModel 留空时链上只有后者，与旧版逐字一致）
   const candidates = modelCandidates(ctx, preferred);
   if (candidates.length === 0) {
-    return { ok: false, reason: 'provider-missing', message: '当前对话未配置模型' };
+    return { ok: false, reason: 'provider-missing', message: 'No model configured for the current conversation' };
   }
   const llm = (ctx as { llm?: { stream(o: unknown): AsyncIterable<unknown> } }).llm;
   if (!llm || typeof llm.stream !== 'function') {
-    return { ok: false, reason: 'generate-error', message: 'LLM 服务不可用' };
+    return { ok: false, reason: 'generate-error', message: 'LLM service unavailable' };
   }
   // 依次尝试：配置的模型失败（凭据被删 / 模型下架 / 该服务商没配 key）时**回落到当前对话的模型
   // 重试一次**，仍失败才抛出失败原因——最后一次是用户当前真正在用的模型，报错更有意义。
@@ -94,7 +94,7 @@ export async function generateChat(
     // 回落要留痕：配的模型没生效时能在日志里看到原因（否则"我明明配了 A，怎么还是用 B"没法查）
     if (i + 1 < candidates.length) {
       console.warn(
-        `dsh-pet: 对话用 ${modelLabel(sel)} 生成失败（${result.message ?? result.reason}），回落到 ${modelLabel(candidates[i + 1])}`,
+        `dsh-pet: chat with ${modelLabel(sel)} failed (${result.message ?? result.reason}), falling back to ${modelLabel(candidates[i + 1])}`,
       );
     }
   }

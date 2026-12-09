@@ -28,7 +28,7 @@ export async function sendChat(baseUrl: string, text: string): Promise<ChatSendS
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
   const raw: unknown = await res.json().catch(() => null);
-  if (!raw || typeof raw !== 'object') throw new Error('dsh-pet: 对话响应非法');
+  if (!raw || typeof raw !== 'object') throw new Error('dsh-pet: invalid chat response');
   const o = raw as Record<string, unknown>;
   if (o.ok !== true) {
     return {
@@ -129,7 +129,7 @@ export function mountChatDialog(opts: {
 
   const input = document.createElement('textarea');
   input.className = 'dsh-pet-chat-input';
-  input.placeholder = '说点什么…';
+  input.placeholder = 'Say something…';
   input.maxLength = 2000;
   input.rows = 1;
 
@@ -200,12 +200,12 @@ export function mountChatDialog(opts: {
           close();
           if (onSent) onSent();
         } else {
-          err.textContent = '对话失败：' + (state.message ?? state.reason);
+          err.textContent = 'Chat failed: ' + (state.message ?? state.reason);
           err.style.display = 'block';
         }
       })
       .catch((e) => {
-        err.textContent = '对话异常：' + String(e && e.message ? e.message : e);
+        err.textContent = 'Chat error: ' + String(e && e.message ? e.message : e);
         err.style.display = 'block';
       })
       .finally(() => {

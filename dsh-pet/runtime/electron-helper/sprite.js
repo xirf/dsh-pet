@@ -404,7 +404,10 @@ class PetSprite {
     if (!playbackId) return;
     const body = reason ? { status, reason } : { status };
     void S.postAction(BASE + '/playback/' + encodeURIComponent(playbackId) + '/report', body).then((ok) => {
-      if (!ok) console.warn('[dsh-pet] 播放回执未送达 pet=' + this.pet.id + ' id=' + playbackId + ' status=' + status);
+      if (!ok)
+        console.warn(
+          '[dsh-pet] playback receipt not delivered pet=' + this.pet.id + ' id=' + playbackId + ' status=' + status,
+        );
     });
   }
 
@@ -447,14 +450,16 @@ class PetSprite {
     const loadGuard = (why) => {
       if (!this.pending || this.pending.gen !== gen) return;
       this.pending = null;
-      console.warn('[dsh-pet] 素材加载失败 pet=' + this.pet.id + ' anim=' + next + '：' + why + '（已释放本次切换）');
+      console.warn(
+        '[dsh-pet] asset failed to load pet=' + this.pet.id + ' anim=' + next + ': ' + why + ' (switch released)',
+      );
       // 播放回执：这一段点播没能播起来 → 如实回 failed（而不是让调用方干等到 timeout）
       if (playbackId) {
         if (this.playback === playbackId) this.playback = null;
         this.reportPlayback(playbackId, 'failed', why === 'video error' ? 'decode-error' : 'asset-load');
       }
     };
-    const loadTimer = window.setTimeout(() => loadGuard('10s 超时'), 10000);
+    const loadTimer = window.setTimeout(() => loadGuard('10s timeout'), 10000);
     el.onerror = () => {
       window.clearTimeout(loadTimer);
       loadGuard('video error');
@@ -550,10 +555,10 @@ class PetSprite {
         this.playback = null;
         this.reportPlayback(interrupted, 'cancelled', 'frozen');
       }
-      console.log(stamp + ' 占用锁生效：冻结（随机链停 + 当前动画暂停）');
+      console.log(stamp + ' lock acquired: frozen (random chain stopped, animation paused)');
       return;
     }
-    console.log(stamp + ' 占用锁解除：恢复');
+    console.log(stamp + ' lock released: resuming');
     // 解冻：回到"该播什么就播什么"——非终态工作状态回档位循环，否则回 idle 一次，
     // 播完由 handleEnded 接回随机链（与浏览器同一语义）。
     if (this.resumeWorkStatusAnim()) return;
@@ -651,7 +656,7 @@ class PetSprite {
             new Date().toTimeString().slice(0, 8) +
             ' pet=' +
             this.pet.id +
-            ' workStatus 档内轮换: ' +
+            ' workStatus rotate: ' +
             this.anim +
             ' -> ' +
             nextWork,
@@ -695,7 +700,12 @@ class PetSprite {
     if (slot === undefined) return false;
     const name = S.pickSlot(slot, this.anim); // 避开当前正播动画（避免连续重复）
     console.log(
-      '[dsh-pet] ' + new Date().toTimeString().slice(0, 8) + ' pet=' + this.pet.id + ' 恢复工作状态动画: ' + name,
+      '[dsh-pet] ' +
+        new Date().toTimeString().slice(0, 8) +
+        ' pet=' +
+        this.pet.id +
+        ' resume work-status animation: ' +
+        name,
     );
     const rotating = Array.isArray(slot) && slot.length > 1;
     if (rotating)
@@ -1084,7 +1094,7 @@ class PetSprite {
       }
       this.applyFreeze(false);
       S.postAction(BASE + '/lock/release?pet=' + encodeURIComponent(this.pet.id), { force: true }).then((ok) => {
-        if (!ok) console.warn('[dsh-pet] 用户接管上报未送达 pet=' + this.pet.id);
+        if (!ok) console.warn('[dsh-pet] user-takeover report not delivered pet=' + this.pet.id);
       });
     }
     // 抓取速度日志：stopThrow 之前读，否则飞行速度就没了；静止时记录 0（与浏览器同构）
@@ -1477,23 +1487,12 @@ class PetSprite {
     // 桌面专属工具根项（打开网站 / 查看余额 / 碎碎念 / 对话 / 回到初始位置 / 重载配置）+ 共享菜单树（动作→分类→具体动画）
     // 碎碎念/对话项无条件显示：手动触发不受 whisperEnabled 限制（该字段只影响自动周期轮询）
     // 首项文案随宿主形态变（OPEN_TARGET）：宿主是 DSH 桌面应用时点是"唤起桌面应用窗口"，仍叫「打开网站」会误导
-    const tools = [{ label: OPEN_TARGET === 'desktop' ? '打开 DeepSeek Harness' : '打开网站', action: 'open-site' }];
-    // 「查看余额」无条件显示（与浏览器端一致）：关了 balanceEnabled 的宠物也能点——手动请求不受开关限制
-    //（该开关只关自动轮询与档位动画），点了一定给答复。
-    tools.push({ label: '查看余额', action: 'show-balance' });
-    tools.push(
-      { label: '碎碎念', action: 'whisper' },
-      { label: '对话', action: 'chat' },
-      { label: '回到初始位置', action: 'home' },
-      // 显示位置（仅网页/仅桌面/两者/都不）：改这只宠物的 display 配置 + 宿主重载生效。
-      // 与浏览器端注入的是**同一份**子菜单（shared 的 displayMenuBranch），两端文案/取值不会漂移。
-      // 为什么不就地关窗/开窗：桌面宠物共用一个 Electron 进程，窗口是进程启动时按 DSH_PET_PETS
-      // 一次性建的——就地增删窗口既改不了磁盘配置（下次启动又回来）也改不了窗口数量。
-      S.displayMenuBranch(),
-      // 改配置文件后免去回设置页点保存：请宿主重启桌面 Helper（全部桌面宠物窗口按最新配置重建）。
-      // 放在最后：它是"重新加载"这类维护动作，与上面几个宠物互动项语义不同。
-      { label: '重载配置', action: 'reload' },
-    );
+    // ponytail: Claude Code fork — DSH-only items (open site / balance / mutter / chat / show-on) removed;
+    // they need DeepSeek Harness. Hide/show the pet from the tray icon instead.
+    const tools = [
+      { label: 'Go home', action: 'home' },
+      { label: 'Reload config', action: 'reload' },
+    ];
     const tree = tools.concat(S.buildMenuTree(this.animations));
     if (!tree.length) return;
     this.menuOpen = true;
@@ -1593,10 +1592,10 @@ class PetSprite {
   showBalanceFromMenu() {
     S.postAction(BALANCE_URL)
       .then((ok) => {
-        if (!ok) console.warn('[dsh-pet] 菜单查看余额：刷新动作未成功');
+        if (!ok) console.warn('[dsh-pet] menu balance: refresh failed');
       })
       .catch((e) => {
-        console.error('[dsh-pet] 菜单查看余额异常', e);
+        console.error('[dsh-pet] menu balance error', e);
       });
   }
 
@@ -1607,10 +1606,10 @@ class PetSprite {
     // surface 必填：本窗口就是桌面端
     S.postAction(WHISPER_URL + '?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop')
       .then((ok) => {
-        if (!ok) console.warn('[dsh-pet] 菜单碎碎念：生成动作未成功 pet=' + this.pet.id);
+        if (!ok) console.warn('[dsh-pet] menu mutter: generation failed pet=' + this.pet.id);
       })
       .catch((e) => {
-        console.warn('[dsh-pet] 菜单碎碎念异常', e);
+        console.warn('[dsh-pet] menu mutter error', e);
       });
   }
 
@@ -1636,7 +1635,7 @@ class PetSprite {
       clamp: this.visibleClampRect(),
       onSent: () => {
         // 发送成功：回复已写进 S → 版本号变 → 挂着的长轮询立刻返回并弹气泡（0 延迟）
-        console.info('[dsh-pet] 对话已发送 pet=' + this.pet.id);
+        console.info('[dsh-pet] chat sent pet=' + this.pet.id);
       },
       onClose: () => {
         this.chatClose = null;
@@ -1670,7 +1669,7 @@ class PetSprite {
   // 故不 await、不重试，失败只记日志——重载本身就是把本进程换掉。
   reloadDesktop() {
     fetch(BASE + '/reload', { method: 'POST' }).catch((e) => {
-      console.warn('[dsh-pet] 重载配置请求失败（宿主不可达？）', e);
+      console.warn('[dsh-pet] reload config request failed (host unreachable?)', e);
     });
   }
 
@@ -1688,7 +1687,7 @@ class PetSprite {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id: this.pet.id, display }),
     }).catch((e) => {
-      console.warn('[dsh-pet] 显示位置请求失败（宿主不可达？）', e);
+      console.warn('[dsh-pet] display request failed (host unreachable?)', e);
     });
   }
 

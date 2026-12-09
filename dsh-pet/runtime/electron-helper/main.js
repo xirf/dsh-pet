@@ -36,10 +36,10 @@ try {
   electronApi = require('electron');
 } catch (error) {
   process.stderr.write(
-    '[dsh-pet helper] 启动失败：本进程被以「纯 Node 模式」拉起（ELECTRON_RUN_AS_NODE=' +
+    '[dsh-pet helper] startup failed: launched in plain-Node mode (ELECTRON_RUN_AS_NODE=' +
       JSON.stringify(process.env.ELECTRON_RUN_AS_NODE ?? null) +
-      '）。该变量必须在 spawn 前删除（见 src/host/helper-process.ts 的 helperSpawnEnv），' +
-      '运行期再删无效，设成空串会让 Electron 直接 abort。原始错误：' +
+      '). The variable must be removed before spawn (see helperSpawnEnv in src/host/helper-process.ts); ' +
+      'removing it at runtime does not help, and an empty string makes Electron abort. Original error: ' +
       (error instanceof Error ? error.message.split('\n')[0] : String(error)) +
       '\n',
   );
@@ -728,7 +728,7 @@ async function startTray() {
       .filter((pet) => pet.id);
     if (!pets.length) return; // 配置里没有任何宠物：没有可切换的对象，不建托盘
     tray = new Tray(trayIcon());
-    tray.setToolTip('dsh-pet 桌面宠物');
+    tray.setToolTip('dsh-pet desktop pet');
     tray.setContextMenu(
       Menu.buildFromTemplate(
         pets.map((pet) => ({

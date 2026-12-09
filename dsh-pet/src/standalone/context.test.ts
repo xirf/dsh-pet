@@ -136,7 +136,11 @@ describe('服务替身的降级口径 —— 显式失败，不假装成功', ()
   test('碎碎念用这份 ctx 得到结构化失败 provider-missing（不联网、不编文案）', async () => {
     const context = createStandaloneContext({ port: 1, logger: silentLogger() });
     const result = await generateWhisper(context.ctx as never, '你是一只桌宠');
-    assert.deepEqual(result, { ok: false, reason: 'provider-missing', message: '当前对话未配置模型' });
+    assert.deepEqual(result, {
+      ok: false,
+      reason: 'provider-missing',
+      message: 'No model configured for the current conversation',
+    });
   });
 
   test('凭证恒不可得；llm 清单为空、生成入口是"迭代即失败"的 async iterable', async () => {
@@ -152,6 +156,20 @@ describe('服务替身的降级口径 —— 显式失败，不假装成功', ()
     assert.equal(typeof streamed[Symbol.asyncIterator], 'function');
     await assert.rejects(async () => {
       for await (const chunk of streamed) void chunk;
-    }, /独立模式未接入模型/);
+    }, /no model connected/);
+  });
+});
+
+describe('emit → on 监听器', () => {
+  test('emit 派发给 on 注册的监听器；释放后不再收到', () => {
+    const { ctx, emit } = createStandaloneContext({ port: 0, logger: silentLogger() });
+    const got: unknown[] = [];
+    const off = (ctx.on as (n: string, f: (...a: unknown[]) => void) => () => void)('session/event', (_s, e) =>
+      got.push(e),
+    );
+    emit('session/event', { id: 's' }, { type: 'turn/start' });
+    off();
+    emit('session/event', { id: 's' }, { type: 'turn/end' });
+    assert.deepEqual(got, [{ type: 'turn/start' }]);
   });
 });

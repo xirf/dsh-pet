@@ -16,21 +16,21 @@ import { animationNames, decideAnim } from './anim.ts';
 
 /** 与 assets/config.jsonc 同形状的动画配置：覆盖菜单树取的全部 7 个池 */
 const ANIMATIONS = {
-  idle: ['待机呼吸休闲'],
-  turn: ['东张西望'],
-  drag: ['被鼠标拖拽悬空反馈'],
-  clicks: ['点击回应-开心跃动', '点击回应-害羞惊讶'],
+  idle: ['idle-breathing'],
+  turn: ['look-around'],
+  drag: ['dragged-dangling'],
+  clicks: ['click-happy-hop', 'click-shy-surprise'],
   moves: {
     default: { minDist: 60, maxDist: 240 },
-    actions: [{ name: '原地漂浮踏步' }, { name: '螃蟹走路' }],
+    actions: [{ name: 'float-stepping' }, { name: 'crab-walk' }],
   },
   categories: [
-    { id: '玩魔方', actions: ['原地专心玩魔方'] },
+    { id: '玩魔方', actions: ['rubiks-cube'] },
     { id: '文字类', noMirror: true, actions: ['举牌文字'] },
   ],
   events: {
     balance: ['看钱包'],
-    whisper: ['深度思考碎碎念'],
+    whisper: ['deep-thinking'],
     workStatus: [
       ['档位0-A', '档位0-B'], // 数组槽位：候选多个
       '档位1', // 单候选
@@ -50,21 +50,21 @@ const cfg = {
 
 /** 决策的便捷调用：只覆盖本次关心的参数 */
 const decide = (over: Partial<Parameters<typeof decideAnim>[0]> = {}) =>
-  decideAnim({ cfg, requested: 'main', name: '东张西望', url: undefined, ...over });
+  decideAnim({ cfg, requested: 'main', name: 'look-around', url: undefined, ...over });
 
 describe('animationNames —— 与右键菜单同一份动画集合', () => {
   test('七个池全部收到（菜单树取的就是这些）', () => {
     const names = animationNames(ANIMATIONS);
     for (const n of [
-      '待机呼吸休闲', // idle
-      '东张西望', // turn
-      '被鼠标拖拽悬空反馈', // drag
-      '点击回应-开心跃动', // clicks
-      '原地漂浮踏步', // moves.actions[].name
-      '原地专心玩魔方', // categories[].actions
+      'idle-breathing', // idle
+      'look-around', // turn
+      'dragged-dangling', // drag
+      'click-happy-hop', // clicks
+      'float-stepping', // moves.actions[].name
+      'rubiks-cube', // categories[].actions
       '举牌文字', // noMirror 分类照样可点播
       '看钱包', // events.balance
-      '深度思考碎碎念', // events.whisper
+      'deep-thinking', // events.whisper
       '档位0-A', // events.workStatus 数组槽位展平
       '档位0-B',
       '档位1',
@@ -75,11 +75,11 @@ describe('animationNames —— 与右键菜单同一份动画集合', () => {
 
   test('顺序对齐菜单树：idle → turn → drag → clicks → moves → categories → events', () => {
     assert.deepEqual(animationNames(ANIMATIONS).slice(0, 5), [
-      '待机呼吸休闲',
-      '东张西望',
-      '被鼠标拖拽悬空反馈',
-      '点击回应-开心跃动',
-      '点击回应-害羞惊讶',
+      'idle-breathing',
+      'look-around',
+      'dragged-dangling',
+      'click-happy-hop',
+      'click-shy-surprise',
     ]);
   });
 
@@ -110,13 +110,13 @@ describe('decideAnim —— 名字校验', () => {
   });
 
   test('名字前后空白 → trim 后判定并通过', () => {
-    const d = decide({ name: '  东张西望  ' });
+    const d = decide({ name: '  look-around  ' });
     assert.equal(d.ok, true);
-    assert.equal(d.ok === true && d.name, '东张西望');
+    assert.equal(d.ok === true && d.name, 'look-around');
   });
 
   test('池外的名字 → unknown-animation（播放端没有兜底，必须在这里拦）', () => {
-    for (const name of ['根本不存在的动画', '东张西望.webm', '../../etc/passwd', '待机呼吸']) {
+    for (const name of ['根本不存在的动画', 'look-around.webm', '../../etc/passwd', '待机呼吸']) {
       const d = decide({ name });
       assert.equal(d.ok, false, `${name} 不应通过`);
       assert.equal(d.ok === false && d.reason, 'unknown-animation');
@@ -207,7 +207,7 @@ describe('decideAnim —— url 形态（第三方自带素材，issue #122 第 
 
   test('name 与 url 同时给 / 都不给 → bad-request（意图不明，不替调用方猜）', () => {
     for (const over of [
-      { name: '东张西望', url: URL_OK },
+      { name: 'look-around', url: URL_OK },
       { name: undefined, url: undefined },
       { name: '', url: '' },
       { name: '   ', url: '   ' },
@@ -270,7 +270,7 @@ describe('decideAnim —— facing（朝向，可选）', () => {
   });
 
   test('facing 不影响 name / url 二选一那条校验', () => {
-    assert.equal(decide({ name: '东张西望', url: 'https://x/y.webm', facing: 'left' }).ok, false);
+    assert.equal(decide({ name: 'look-around', url: 'https://x/y.webm', facing: 'left' }).ok, false);
     assert.equal(decide({ name: undefined, url: undefined, facing: 'left' }).ok, false);
   });
 });

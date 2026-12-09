@@ -37,13 +37,13 @@ export async function fetchWithRetry(url: string, key: string): Promise<Response
 /** 数字兜底校验：数值化失败或非有限数 → throw（数据异常显式报错，不静默当 0） */
 export function num(value: unknown, what: string): number {
   const n = Number(value);
-  if (!Number.isFinite(n)) throw new Error('dsh-pet: 余额数据非法字段 ' + what);
+  if (!Number.isFinite(n)) throw new Error('dsh-pet: invalid balance field ' + what);
   return n;
 }
 
 /** 字符串兜底校验：非空字符串，否则 throw */
 export function str(value: unknown, what: string): string {
-  if (typeof value !== 'string' || value.length === 0) throw new Error('dsh-pet: 余额数据非法字段 ' + what);
+  if (typeof value !== 'string' || value.length === 0) throw new Error('dsh-pet: invalid balance field ' + what);
   return value;
 }
 
@@ -102,7 +102,7 @@ export function queryString(params: Record<string, string | undefined>): string 
 export function money(value: unknown, what: string): string {
   const raw = str(value, what);
   const n = Number(raw);
-  if (!Number.isFinite(n)) throw new Error('dsh-pet: 账号余额金额非法 ' + what);
+  if (!Number.isFinite(n)) throw new Error('dsh-pet: invalid account balance amount ' + what);
   return n.toFixed(2);
 }
 

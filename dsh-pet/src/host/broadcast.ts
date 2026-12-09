@@ -95,12 +95,12 @@ function resolvePetId(
   | { ok: true; petId: string; entry: string; conf: Record<string, unknown> }
   | { ok: false; reason: PetFailure; message: string } {
   const petId = String(requested ?? '').trim();
-  if (!petId) return { ok: false, reason: 'pet-required', message: 'pet 必填：要指定操作哪只桌宠' };
+  if (!petId) return { ok: false, reason: 'pet-required', message: 'pet is required: specify which pet to act on' };
   // **一次查找同时给出"存在性"与"所属条目"**（entry = 素材根，配图池按它取）：校验与取值用同一份
   // 结果，后面不必再查一次，也就不留"查不到时兜底 main"那种**不可达分支**（那是老代码的遗留——
   // 那时 pet 允许缺省，确实可能查不到）。
   const found = findPetInstance(cfg, petId);
-  if (!found) return { ok: false, reason: 'unknown-pet', message: '没有这只桌宠：' + petId };
+  if (!found) return { ok: false, reason: 'unknown-pet', message: 'No such pet: ' + petId };
   return { ok: true, petId, entry: found.entry, conf: found.conf };
 }
 
@@ -133,7 +133,7 @@ export function decideBroadcast(args: {
   const { cfg, requested, memeDirs } = args;
 
   const text = normalizeBroadcastText(args.text);
-  if (!text) return { ok: false, reason: 'bad-request', message: 'text 为空' };
+  if (!text) return { ok: false, reason: 'bad-request', message: 'text is empty' };
 
   const who = resolvePetId(cfg, requested);
   if (!who.ok) return { ok: false, reason: who.reason, message: who.message };
@@ -141,7 +141,7 @@ export function decideBroadcast(args: {
 
   const rawImage = typeof args.image === 'string' ? args.image.trim() : '';
   const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
-  if (rawImage && rawUrl) return { ok: false, reason: 'bad-request', message: 'image 与 url 只能给一个' };
+  if (rawImage && rawUrl) return { ok: false, reason: 'bad-request', message: 'Give only one of image and url' };
   if (!rawImage && !rawUrl) return { ok: true, petId, text, duration: args.duration, anim: args.anim };
 
   // url 形态：地址合法即放行——**不查表情包池**（图在第三方手里，池里当然没有）。取不到图由
@@ -149,7 +149,7 @@ export function decideBroadcast(args: {
   if (rawUrl) {
     const url = normalizeHttpUrl(rawUrl);
     if (url === null) {
-      return { ok: false, reason: 'bad-request', message: 'url 必须是 http/https 的完整地址' };
+      return { ok: false, reason: 'bad-request', message: 'url must be a full http/https address' };
     }
     return { ok: true, petId, text, url, duration: args.duration, anim: args.anim };
   }
@@ -158,7 +158,7 @@ export function decideBroadcast(args: {
   // 池按**所属条目**取（与碎碎念/对话同一口径）：配图不跨宠物串池
   const hit = matchMeme(readMemePool(who.conf.memes, memeDirs(who.entry)), rawImage);
   if (!hit) {
-    return { ok: false, reason: 'unknown-image', message: '配图不在表情包池内：' + rawImage };
+    return { ok: false, reason: 'unknown-image', message: 'Image is not in the sticker pool: ' + rawImage };
   }
   return { ok: true, petId, text, image: hit.name, duration: args.duration, anim: args.anim };
 }
